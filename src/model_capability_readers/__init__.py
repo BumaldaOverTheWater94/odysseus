@@ -5,10 +5,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from src.model_capability_readers import generic_openai, google, llamacpp, lmstudio, ollama, openai, openrouter
+from src.model_capability_readers import bedrock, generic_openai, google, llamacpp, lmstudio, ollama, openai, openrouter
 from src.model_capability_readers.base import (
     ModelCapabilityRecord,
     VENDOR_ANTHROPIC,
+    VENDOR_BEDROCK,
     VENDOR_GENERIC_OPENAI,
     VENDOR_GOOGLE,
     VENDOR_HUGGINGFACE,
@@ -26,6 +27,7 @@ from src.model_capability_readers.base import (
 
 
 READER_MODULES = {
+    VENDOR_BEDROCK: bedrock,
     VENDOR_GENERIC_OPENAI: generic_openai,
     VENDOR_OPENAI: openai,
     VENDOR_OPENROUTER: openrouter,
@@ -77,6 +79,7 @@ __all__ = [
     "PLACEHOLDER_VENDOR_IDS",
     "READER_MODULES",
     "VENDOR_ANTHROPIC",
+    "VENDOR_BEDROCK",
     "VENDOR_GENERIC_OPENAI",
     "VENDOR_GOOGLE",
     "VENDOR_HUGGINGFACE",

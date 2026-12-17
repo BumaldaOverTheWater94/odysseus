@@ -47,6 +47,9 @@ def _provider_label(url: str) -> str | None:
     ("http://localhost:9999/v1",      "Local"),
     # Known remote provider hosts are still labeled by host suffix.
     ("https://api.openai.com/v1",     "OpenAI"),
+    ("https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1", "AWS Bedrock"),
+    ("https://bedrock-mantle.us-east-1.api.aws/v1", "AWS Bedrock Mantle"),
+    ("https://bedrock-other.amazonaws.com", "bedrock-other.amazonaws.com"),
     ("https://api.groq.com/openai/v1","Groq"),
     ("http://192.168.1.50:8080",      "Local"),      # private LAN: no port branding
 ])

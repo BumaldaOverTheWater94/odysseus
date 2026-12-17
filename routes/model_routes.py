@@ -834,17 +834,21 @@ def _probe_single_model(base: str, api_key: str, model_id: str, timeout: int = 1
     try:
         from src.url_safety import safe_httpx_request
         t0 = _time.time()
-        r = safe_httpx_request(
-            "POST",
-            target_url,
-            block_private=_model_endpoint_block_private(),
-            verify=llm_verify(),
-            follow_redirects=False,
-            httpx_module=httpx,
-            headers=h,
-            json=payload,
-            timeout=timeout,
-        )
+        if provider == "bedrock":
+            from src.llm_core import httpx_post_kimi_aware
+            r = httpx_post_kimi_aware(target_url, h, json=payload, timeout=timeout)
+        else:
+            r = safe_httpx_request(
+                "POST",
+                target_url,
+                block_private=_model_endpoint_block_private(),
+                verify=llm_verify(),
+                follow_redirects=False,
+                httpx_module=httpx,
+                headers=h,
+                json=payload,
+                timeout=timeout,
+            )
         latency = round((_time.time() - t0) * 1000)
         if r.is_success:
             return {"status": "ok", "latency_ms": latency}
@@ -1255,6 +1259,14 @@ def _ping_endpoint(base_url: str, api_key: str = None, timeout: float = 1.5) -> 
 
     last_error: Optional[str] = None
 
+    if _safe_detect_provider(base) == "bedrock":
+        from src.llm_core import httpx_get_kimi_aware
+        try:
+            response = httpx_get_kimi_aware(_safe_build_models_url(base), headers, timeout=timeout)
+            return _result_from_response(response)
+        except Exception as exc:
+            return {"reachable": False, "status_code": None, "error": f"Bedrock probe failed ({type(exc).__name__})"}
+
     if _host_match(base, "featherless.ai") or _safe_detect_provider(base) == "featherless":
         from src.url_safety import safe_httpx_request
         plan_base = base if base.endswith("/v1") else f"{base}/v1"
@@ -1504,7 +1516,13 @@ def _filter_mlx_deepseek_v4_repo_when_shimmed(model_ids):
     return [m for m in ids if not _is_mlx_deepseek_v4_repo_id(m)]
 
 
-def _model_display_name(model_id: str) -> str:
+def _model_display_name(model_id: str, provider: str = "") -> str:
+    if provider == "bedrock":
+        # The picker normally shortens owner/model. Here the prefix
+        # selects the API, and two routes can share a model.
+        api, sep, identity = model_id.partition("/")
+        if sep and api in {"invoke", "converse", "chat", "messages", "responses"}:
+            return f"{api.title()} · {identity.rsplit('/', 1)[-1]}"
     if _is_mlx_deepseek_v4_shim_id(model_id):
         return str(model_id or "").rstrip("/").split("/")[-1] or "DeepSeek-V4-Flash-4bit"
     return str(model_id or "").split("/")[-1]
@@ -1874,9 +1892,9 @@ def setup_model_routes(model_discovery):
                     "port": 0,
                     "url": chat_url,
                     "models": curated,
-                    "models_display": [_model_display_name(mid) for mid in curated],
+                    "models_display": [_model_display_name(mid, provider) for mid in curated],
                     "models_extra": extra,
-                    "models_extra_display": [_model_display_name(mid) for mid in extra],
+                    "models_extra_display": [_model_display_name(mid, provider) for mid in extra],
                     "endpoint_id": ep.id,
                     "endpoint_name": ep.name,
                     "category": category,
@@ -1984,6 +2002,7 @@ def setup_model_routes(model_discovery):
             if (source.get("model_type") or "llm") != "llm":
                 continue
             item = dict(source)
+            provider = _safe_detect_provider(item.get("url") or "")
             catalog_unknown = item.pop(
                 "_foreground_model_catalog_unknown",
                 False,
@@ -1996,7 +2015,7 @@ def setup_model_routes(model_discovery):
                 if allowed_models is not None:
                     models = [model for model in models if model in allowed_models]
                 item[key] = models
-                item[display_key] = [_model_display_name(model) for model in models]
+                item[display_key] = [_model_display_name(model, provider) for model in models]
             item["model_catalog_unknown"] = catalog_unknown
             item["allowed_unknown_models"] = (
                 sorted(allowed_models)

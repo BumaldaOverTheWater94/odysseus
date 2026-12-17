@@ -974,6 +974,10 @@ export function updateModelPicker() {
   } catch (_) {}
   const provider = addressLabel ? detectedProvider : routeName;
   if (modelId && provider) displayName = `${provider} · ${displayName}`;
+  if (modelId && (detectedProvider === 'AWS Bedrock' || detectedProvider === 'AWS Bedrock Mantle')) {
+    const api = modelId.match(/^(invoke|converse|chat|responses|messages)\//)?.[1];
+    if (api) displayName = `${api[0].toUpperCase()}${api.slice(1)} · ${displayName}`;
+  }
   // Keep route details and the full model ID available without putting raw
   // local addresses in the compact picker label.
   label.title = modelId ? [...new Set([modelId, routeName, endpointUrl].filter(Boolean))].join(' · ') : '';

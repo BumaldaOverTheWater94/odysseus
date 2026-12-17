@@ -19,6 +19,7 @@ from typing import Optional, Dict, List, Tuple
 from src.model_context import get_context_length, DEFAULT_CONTEXT, is_local_endpoint
 from src.model_profiles import is_odysseus_merged_tools_model
 from src import model_customization
+from src.bedrock_wire import bedrock_base
 from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
@@ -1100,17 +1101,18 @@ _http_limits = httpx.Limits(max_connections=100, max_keepalive_connections=30, k
 
 
 def _new_http_client() -> httpx.AsyncClient:
+    from src.bedrock_transport import ModelTransport
     from src.tls_overrides import llm_verify
     from src.url_safety import SafeAsyncTransport
 
     # Use the same DNS-pinned, direct route as the model endpoint probes.
     # Passing HTTPX limits to a custom transport would not configure its pool.
     return httpx.AsyncClient(
-        transport=SafeAsyncTransport(
+        transport=ModelTransport(SafeAsyncTransport(
             block_private=_model_endpoint_block_private(),
             verify=llm_verify(),
             limits=_http_limits,
-        ),
+        )),
         trust_env=False,
         follow_redirects=False,
     )
@@ -1593,6 +1595,9 @@ def httpx_get_kimi_aware(url: str, headers: Optional[Dict], **kwargs):
     h = apply_kimi_code_headers(headers, url)
     verify = kwargs.pop("verify", llm_verify())
     follow_redirects = kwargs.pop("follow_redirects", False)
+    if bedrock_base(url) and url.rstrip("/").endswith("/models"):
+        from src.bedrock_transport import request_sync
+        return request_sync("GET", url, h, verify=verify, **kwargs)
     if not _is_kimi_code_url(url):
         return safe_httpx_request(
             "GET",
@@ -1632,6 +1637,9 @@ def httpx_post_kimi_aware(url: str, headers: Optional[Dict], **kwargs):
     h = apply_kimi_code_headers(headers, url)
     verify = kwargs.pop("verify", llm_verify())
     follow_redirects = kwargs.pop("follow_redirects", False)
+    if bedrock_base(url) and url.rstrip("/").endswith("/chat/completions"):
+        from src.bedrock_transport import request_sync
+        return request_sync("POST", url, h, verify=verify, **kwargs)
 
     def post(trial):
         return safe_httpx_request(
@@ -1684,6 +1692,8 @@ def _detect_provider(url: str) -> str:
     Unknown hosts fall back to the OpenAI-compatible default, which the
     majority of providers implement.
     """
+    if bedrock_base(url):
+        return "bedrock"
     if _is_ollama_native_url(url):
         return "ollama"
     if _host_match(url, "anthropic.com"):
@@ -1955,6 +1965,7 @@ def _provider_label(url: str) -> str:
     """Human-friendly provider name for error messages."""
     if not url:
         return "provider"
+    if bedrock_base(url): return "Amazon Bedrock"
     if _host_match(url, "anthropic.com"): return "Anthropic"
     if _host_match(url, "ollama.com"): return "Ollama Cloud"
     if _host_match(url, "x.ai"): return "xAI"
@@ -2921,6 +2932,10 @@ def normalize_model_id(
         return None
     if requested in avail:
         return requested
+    if bedrock_base(endpoint_url):
+        # A profile ARN and a foundation ID can share the same last segment.
+        # Changing the resource here could change the inference region.
+        return None
     import os as _os
     req_base = _os.path.basename(requested.rstrip("/"))
     for a in avail:
@@ -4872,6 +4887,16 @@ async def _stream_llm_inner(url: str, model: str, messages: List[Dict], temperat
         if not _tc_acc:
             return None
         calls = [_tc_acc[i] for i in sorted(_tc_acc)]
+        if provider == "bedrock":
+            # A reasoning model can exhaust its token budget mid-argument.
+            # No partial call should reach the tool dispatcher.
+            for call in calls:
+                try:
+                    arguments = json.loads(call["arguments"])
+                except (ValueError, TypeError) as exc:
+                    raise ValueError("Bedrock returned incomplete tool arguments") from exc
+                if not isinstance(arguments, dict):
+                    raise ValueError("Expected a Bedrock tool argument object")
         return f'data: {json.dumps({"type": "tool_calls", "calls": calls})}\n\n'
 
     def _format_routed_content(parts: List[Tuple[str, bool]]) -> List[str]:

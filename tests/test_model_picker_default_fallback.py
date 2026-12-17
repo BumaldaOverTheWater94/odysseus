@@ -79,3 +79,23 @@ console.log(JSON.stringify({pending,label:label.textContent}));
     data = json.loads(result.stdout)
     assert data['pending']['modelId'] == 'preferred'
     assert 'preferred' in data['label']
+
+
+@pytest.mark.skipif(not shutil.which('node'), reason='node not installed')
+def test_selected_bedrock_api_stays_visible_in_compact_label():
+    source = js_function_source('updateModelPicker', PICKER).removeprefix('export ')
+    script = r'''
+const _deps={getCurrentSessionId:()=>1,getSessions:()=>[{
+ id:1,model:'responses/example',endpoint_name:'Work',endpoint_url:'https://bedrock-mantle.us-east-1.api.aws/v1'
+}],getPendingChat:()=>null};
+const label={textContent:''};
+const document={getElementById:id=>id==='model-picker-label'?label:null};
+const window={};
+function providerLogo(){return null;}function providerLabel(){return 'AWS Bedrock Mantle';}
+function _updateReasoningEffortUI(){}
+eval(JSON.parse(process.argv[1])+'\nupdateModelPicker();');
+console.log(label.textContent);
+'''
+    result = subprocess.run(['node', '--input-type=module', '-e', script, json.dumps(source)],
+                            cwd=ROOT, capture_output=True, text=True, check=True, timeout=15)
+    assert result.stdout.strip() == 'Responses · Work · example'

@@ -15,6 +15,7 @@ from typing import Any, Protocol
 from urllib.parse import urlparse
 
 from src import model_capabilities as mc
+from src.bedrock_wire import bedrock_base
 
 
 VENDOR_GENERIC_OPENAI = "generic_openai"
@@ -22,6 +23,7 @@ VENDOR_OPENAI = "openai"
 VENDOR_OPENROUTER = "openrouter"
 VENDOR_GOOGLE = "google"
 VENDOR_ANTHROPIC = "anthropic"
+VENDOR_BEDROCK = "bedrock"
 VENDOR_OLLAMA = "ollama"
 VENDOR_LMSTUDIO = "lmstudio"
 VENDOR_LLAMACPP = "llamacpp"
@@ -276,6 +278,8 @@ def detect_vendor(base_url: Any = "", endpoint_kind: Any = "") -> str:
         "google": VENDOR_GOOGLE,
         "gemini": VENDOR_GOOGLE,
         "anthropic": VENDOR_ANTHROPIC,
+        "bedrock": VENDOR_BEDROCK,
+        "bedrock_mantle": VENDOR_BEDROCK,
         "ollama": VENDOR_OLLAMA,
         "lmstudio": VENDOR_LMSTUDIO,
         "lm_studio": VENDOR_LMSTUDIO,
@@ -288,6 +292,8 @@ def detect_vendor(base_url: Any = "", endpoint_kind: Any = "") -> str:
     }
     if kind in kind_map:
         return kind_map[kind]
+    if bedrock_base(compact_str(base_url)):
+        return VENDOR_BEDROCK
 
     parsed = urlparse(compact_str(base_url))
     host = (parsed.hostname or "").lower().rstrip(".")

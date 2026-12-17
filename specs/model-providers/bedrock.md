@@ -1,23 +1,41 @@
-# AWS Bedrock Provider Shape
+# AWS Bedrock provider
 
-Last updated: dev@28d27ee | 2026-07-17
+The canonical vendor is `bedrock`. The reader accepts an explicit vendor
+or endpoint kind. Network routing also requires a recognized regional
+HTTPS host and API base. See the [setup guide](../../docs/amazon-bedrock.md).
 
-## Scope
+## Catalog and identity
 
-Canonical provider ID `bedrock`; UI/provider mapping currently recognizes AWS
-Bedrock, but the canonical layer has no native Bedrock runtime reader.
+Runtime uses the Bedrock 2023-04-20 control plane.
+[ListFoundationModels](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_ListFoundationModels.html)
+supplies `modelSummaries`, including `modelId`, `inputModalities`,
+`outputModalities` and `responseStreamingSupported`. The picker asks
+for text output. If allowed, [ListInferenceProfiles](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_ListInferenceProfiles.html)
+adds system-defined profiles. A profile inherits capabilities only if
+every destination points to the same exact foundation model ID in the
+catalog, including its version. Missing or mixed destinations stay unknown.
+An inference profile and a foundation model have separate identities.
+The model resolver never uses a basename match to substitute one for the other.
 
-## Shape
+Mantle returns a `data` array from `/v1/models`. Identity alone makes no
+capability claims. The reader accepts reported input/output modalities.
+Neither model names nor provider labels establish tool or JSON support.
 
-Bedrock is not generally an OpenAI-compatible host: model IDs, inference
-profiles, request/response unions, signing, and per-family payloads differ.
-Only an explicitly configured OpenAI/Anthropic-compatible gateway may use those
-dialects. Native Bedrock capability must come from a versioned Bedrock model
-catalog plus exact foundation-model/inference-profile identity.
+## Runtime
 
-## Fallback And Current Gaps
+The transport selects the wire format from the pinned model's API prefix.
+It signs the final method, URL and body. AWS session credentials are
+resolved in the server process for explicitly allowed Regions only. Each
+attempt uses current credentials. Endpoints with a key use that key.
+Only regional services are eligible for signing. Private DNS targets use
+the existing outbound address policy and redirects stay disabled.
 
-Do not classify all `amazonaws.com` hosts as Bedrock; use explicit kind or a
-future region-aware exact host/path shape. General fallback is safe only behind
-an explicitly compatible gateway. Native signing, catalogs, and family payload
-mappings remain unimplemented.
+Invoke supports the Claude and Nova request bodies. Converse and Invoke
+streams arrive in AWS event frames. The remaining APIs use SSE. The
+adapter returns normal Chat Completions deltas to the existing parser.
+An interrupted tool call cannot dispatch partial JSON. The model and Region
+determine availability, media support and individual sampling controls.
+
+See `tests/test_bedrock.py` for endpoint matching, temporary-session signing,
+model probing and exact capability joins. `tests/test_bedrock_wire.py`
+exercises the request codecs, image and tool history, and split stream frames.

@@ -428,6 +428,12 @@ VARIABLE_NOTES: dict[str, tuple[str, str, str]] = {
     ),
 
     # -- Model routing and providers ---------------------------------------
+    "ODYSSEUS_BEDROCK_IAM_REGIONS": (
+        "Model routing and providers", USER,
+        "Comma-separated AWS Regions where keyless Bedrock endpoints may use "
+        "the server's AWS credentials. Empty by default. Only enable this for "
+        "trusted endpoint users. An endpoint key takes precedence.",
+    ),
     "ODYSSEUS_LOCAL_MODEL_GATE": (
         "Model routing and providers", USER,
         "On by default. Set 0, false, no or off to drop the gate that checks a local "

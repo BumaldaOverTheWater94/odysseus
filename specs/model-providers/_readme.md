@@ -33,6 +33,7 @@ Current reader dispatch does not infer a provider from payload shape. It uses an
 
 ### Implemented canonical readers
 
+- [bedrock.md](bedrock.md) covers regional Runtime and Mantle endpoints and exact inference profiles.
 - [openai.md](openai.md): identity-only Models API plus Chat/Responses dialects.
 - [openai-compatible.md](openai-compatible.md): generic compatible catalog and runtime dialect boundaries.
 - [openrouter.md](openrouter.md): rich architecture, modalities, parameters, and limits.
@@ -72,7 +73,6 @@ Current reader dispatch does not infer a provider from payload shape. It uses an
 - [github-models.md](github-models.md)
 - [venice.md](venice.md)
 - [azure-openai.md](azure-openai.md)
-- [bedrock.md](bedrock.md)
 - [cloudflare-workers-ai.md](cloudflare-workers-ai.md)
 - [atlas-cloud.md](atlas-cloud.md)
 - [siliconflow.md](siliconflow.md)
